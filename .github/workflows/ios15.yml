@@ -1,0 +1,63 @@
+name: iPadOS 15 unsigned IPA
+
+on:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ipad:
+    runs-on: macos-15
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      APP: build-ios-device/plugin/TONE3000_artefacts/Release/Standalone/TONE3000.app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Check toolchain and verifier
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          python3 -m unittest discover -s script -p test_verify_ios15.py
+
+      - name: Configure device targets
+        run: |
+          # Use the project's public OAuth client for community builds.
+          cp .env.example .env
+          cmake --preset ios-device \
+            -DCMAKE_OSX_SYSROOT=iphoneos \
+            -DCMAKE_OSX_ARCHITECTURES=arm64 \
+            -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 \
+            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGN_IDENTITY= \
+            -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO \
+            -DT3K_IOS_BUILD_NUMBER="$GITHUB_RUN_NUMBER"
+
+      - name: Compile app, AUv3 and dependencies for iPad Air 2
+        run: |
+          cmake --build build-ios-device --config Release \
+            --target TONE3000_Standalone --parallel 3 -- \
+            -sdk iphoneos ARCHS=arm64 ONLY_ACTIVE_ARCH=NO \
+            IPHONEOS_DEPLOYMENT_TARGET=15.0 \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= \
+            'WARNING_CFLAGS=$(inherited) -Werror=unguarded-availability -Werror=unguarded-availability-new' \
+            'OTHER_LDFLAGS=$(inherited) -Wl,-fatal_warnings,-no_warn_duplicate_libraries'
+
+      - name: Verify and package unsigned device bundles
+        run: |
+          mkdir Payload
+          ditto "$APP" Payload/TONE3000.app
+          python3 script/verify_ios15.py Payload/TONE3000.app
+          ditto -c -k --norsrc --keepParent Payload TONE3000-ios15-arm64-unsigned.ipa
+          unzip -tq TONE3000-ios15-arm64-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TONE3000-ios15-arm64-unsigned
+          path: TONE3000-ios15-arm64-unsigned.ipa
+          if-no-files-found: error
+          compression-level: 0

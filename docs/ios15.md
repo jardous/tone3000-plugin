@@ -7,7 +7,7 @@ The job uses the public OAuth client from `.env.example`. No Apple or
 TONE3000 credentials are required to build.
 
 The official [iOS build](ios.md) stays at 16.0. This job uses Xcode 16.4
-and the iPhoneOS SDK on `macos-15`, overriding the device preset at
+and the iPhoneOS SDK on `macos-15-intel`, overriding the device preset at
 configure and build time. It targets baseline arm64 for the A8X, with
 the existing iPad-only landscape UI. It does not edit deployment metadata.
 

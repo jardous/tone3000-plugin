@@ -9,7 +9,8 @@ permissions:
 
 jobs:
   ipad:
-    runs-on: macos-15
+    # Avoid the ARM64 runner queue. Xcode cross-compiles for the iPad.
+    runs-on: macos-15-intel
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
       APP: build-ios-device/plugin/TONE3000_artefacts/Release/Standalone/TONE3000.app
